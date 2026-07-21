@@ -1,64 +1,167 @@
-\# Video Q\&A Assistant
+#  Video Q&A Assistant
 
+An AI-powered application that transcribes YouTube videos and lets you ask questions about their content. Built entirely using free and open-source tools, it combines speech recognition, Retrieval-Augmented Generation (RAG), and large language models to provide accurate, grounded answers instead of hallucinations.
 
+---
 
-An AI assistant that transcribes YouTube videos and lets you ask questions about the content — built entirely with free, open-source tools.
+##  Features
 
+*  **YouTube Video Transcription**
 
+  * Paste a YouTube URL to automatically extract the audio and generate a transcript.
 
-\## What it does
+*  **Video Summarization**
 
-\- Paste a YouTube URL
+  * Generate a concise summary of the video's key points.
 
-\- Get an accurate transcript (via local Whisper speech-to-text)
+*  **Question Answering**
 
-\- Get a concise summary of the video
+  * Ask natural language questions about the video.
+  * Answers are retrieved from the transcript using RAG, ensuring they are based on the video's actual content.
 
-\- Ask specific questions and get answers grounded in the actual transcript — not hallucinated
+*  **Confidence Scores**
 
+  * Displays transcription confidence for each transcript segment.
+  * Shows retrieval similarity scores so users can judge how reliable each answer is.
 
+---
 
-\## Why it's interesting
+##  How It Works
 
-This project chains together multiple AI techniques into one pipeline:
+The application follows the pipeline below:
 
-\- \*\*Speech-to-text\*\*: `faster-whisper` running locally on CPU
+1. **Extract Audio**
 
-\- \*\*Retrieval-Augmented Generation (RAG)\*\*: transcript is chunked, embedded, and retrieved by relevance before answering questions — so answers are grounded in what was actually said, not guessed
+   * Downloads audio from a YouTube video using `yt-dlp`.
 
-\- \*\*Confidence-aware design\*\*: both transcription confidence (per-segment) and retrieval confidence (similarity scores) are surfaced to the user instead of hidden, so answers come with an honest sense of reliability
+2. **Speech-to-Text**
 
+   * Uses `faster-whisper` to generate an accurate transcript locally on CPU.
 
+3. **Chunking & Embedding**
 
-\## Tech stack
+   * Splits the transcript into smaller chunks.
+   * Converts each chunk into embeddings using `sentence-transformers`.
 
-\- `yt-dlp` — YouTube audio extraction
+4. **Retrieval-Augmented Generation (RAG)**
 
-\- `faster-whisper` — local speech-to-text
+   * Retrieves the most relevant transcript chunks for a user's question.
+   * Sends only the relevant context to the language model.
 
-\- `sentence-transformers` — text embeddings for retrieval
+5. **Answer Generation**
 
-\- `Cerebras API` — LLM for summarization and Q\&A (free tier)
+   * Uses the Cerebras API to generate concise, context-aware answers grounded in the retrieved transcript.
 
-\- `Streamlit` — web interface
+---
 
+##  Tech Stack
 
+| Component                | Technology              |
+| ------------------------ | ----------------------- |
+| YouTube Audio Extraction | `yt-dlp`                |
+| Speech-to-Text           | `faster-whisper`        |
+| Embeddings               | `sentence-transformers` |
+| Large Language Model     | `Cerebras API`          |
+| Web Interface            | `Streamlit`             |
 
-\## Running it locally
+---
 
-1\. Clone the repo and create a virtual environment
+##  Installation
 
-2\. `pip install -r requirements.txt`
+### 1. Clone the repository
 
-3\. Add your Cerebras API key to a `.env` file: `CEREBRAS\_API\_KEY=your\_key\_here`
+```bash
+git clone https://github.com/your-username/video-qa-assistant.git
+cd video-qa-assistant
+```
 
-4\. `streamlit run app.py`
+### 2. Create a virtual environment
 
+**Windows**
 
+```bash
+python -m venv venv
+venv\Scripts\activate
+```
 
-\## Notes
+**macOS/Linux**
 
-\- Runs entirely on free-tier tools — no paid APIs
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
 
-\- CPU-only transcription (no GPU required), so processing time scales with video length
+### 3. Install dependencies
 
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure environment variables
+
+Create a `.env` file in the project root:
+
+```env
+CEREBRAS_API_KEY=your_api_key_here
+```
+
+### 5. Run the application
+
+```bash
+streamlit run app.py
+```
+
+---
+
+##  Usage
+
+1. Launch the Streamlit application.
+2. Paste a YouTube video URL.
+3. Wait for the transcript to be generated.
+4. Read the automatically generated summary.
+5. Ask questions about the video's content.
+6. Review the answer along with its confidence information.
+
+---
+
+##  Why This Project?
+
+Unlike many AI video assistants that rely solely on an LLM, this project uses **Retrieval-Augmented Generation (RAG)** to ensure responses are grounded in the video's transcript.
+
+Key highlights:
+
+*  Local speech-to-text (no cloud transcription required)
+*  Accurate transcript-based answers instead of hallucinations
+*  Transparent confidence metrics for both transcription and retrieval
+*  Built entirely with free-tier and open-source tools
+*  Runs on CPU (GPU not required)
+
+---
+
+##  Project Structure
+
+```text
+.
+├── app.py
+├── requirements.txt
+├── .env
+├── transcript/
+├── embeddings/
+└── README.md
+```
+
+---
+
+##  Notes
+
+* CPU-only transcription is supported, though longer videos will take more time to process.
+* The application uses the free tier of the Cerebras API for summarization and question answering.
+* No paid APIs are required to run the project.
+
+---
+
+This project is licensed under the MIT License.
+
+---
+
+⭐ If you found this project useful, consider giving the repository a star!
