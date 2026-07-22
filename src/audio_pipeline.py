@@ -27,6 +27,7 @@ def build_ydl_opts(extra_opts: dict, use_cookies: bool = False) -> dict:
         "quiet": True,
         "retries": 10,
         "fragment_retries": 10,
+        "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
     }
     if use_cookies:
         cookies_path = PROJECT_ROOT / "cookies.txt"
