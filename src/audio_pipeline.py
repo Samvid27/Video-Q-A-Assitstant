@@ -1,10 +1,12 @@
 import os
+import re
 import json
+import time
 from pathlib import Path
 
 import streamlit as st
+import requests
 import yt_dlp
-import time
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DOWNLOADS_DIR = PROJECT_ROOT / "downloads"
@@ -85,7 +87,6 @@ def download_audio(url: str, video_id: str) -> str:
             else:
                 raise
     except Exception:
-        # Clean up any partial/broken file so it's never mistaken for a valid cached download
         for leftover in DOWNLOADS_DIR.glob(f"{video_id}.*"):
             leftover.unlink()
         raise
@@ -138,7 +139,8 @@ def transcribe_audio(audio_path: str, video_id: str, confidence_threshold: float
         "language": info.language,
         "full_text": full_text.strip(),
         "segments": segment_list,
-        "flagged_segment_count": flagged_count
+        "flagged_segment_count": flagged_count,
+        "source": "whisper",
     }
 
     with open(cache_path, "w", encoding="utf-8") as f:
@@ -147,6 +149,60 @@ def transcribe_audio(audio_path: str, video_id: str, confidence_threshold: float
     return result
 
 
+def parse_vtt(vtt_text: str) -> str:
+    """Strips VTT caption formatting down to plain, deduplicated text."""
+    lines = vtt_text.splitlines()
+    text_lines = []
+    for line in lines:
+        line = line.strip()
+        if not line or line == "WEBVTT" or "-->" in line or line.isdigit():
+            continue
+        clean = re.sub(r"<[^>]+>", "", line)
+        if clean:
+            text_lines.append(clean)
+
+    deduped = []
+    for line in text_lines:
+        if not deduped or deduped[-1] != line:
+            deduped.append(line)
+    return " ".join(deduped)
+
+
+def get_captions_transcript(url: str) -> dict | None:
+    """Fallback: use YouTube's own captions instead of downloading audio, when audio is blocked."""
+    try:
+        ydl_opts = build_ydl_opts(
+            {"writeautomaticsub": True, "subtitleslangs": ["en"], "skip_download": True},
+            use_cookies=False,
+        )
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except Exception:
+        return None
+
+    tracks = (info.get("subtitles") or {}).get("en") or (info.get("automatic_captions") or {}).get("en")
+    if not tracks:
+        return None
+
+    vtt_track = next((t for t in tracks if t.get("ext") == "vtt"), tracks[0])
+
+    try:
+        resp = requests.get(vtt_track["url"], timeout=30)
+        resp.raise_for_status()
+    except Exception:
+        return None
+
+    full_text = parse_vtt(resp.text)
+    if not full_text.strip():
+        return None
+
+    return {
+        "language": "en",
+        "full_text": full_text,
+        "segments": [],
+        "flagged_segment_count": 0,
+        "source": "youtube_captions",
+    }
 
 
 def process_video(url: str) -> dict:
@@ -156,20 +212,35 @@ def process_video(url: str) -> dict:
 
     metadata = get_video_metadata(url)
     video_id = metadata["video_id"]
+    cache_path = TRANSCRIPTS_DIR / f"{video_id}.json"
 
-    download_start = time.time()
-    audio_path = download_audio(url, video_id)
-    download_time = time.time() - download_start
-    print(f"Download took {download_time:.1f} seconds")
+    if cache_path.exists():
+        print("Transcript already cached, loading from disk.")
+        with open(cache_path, "r", encoding="utf-8") as f:
+            transcript = json.load(f)
+    else:
+        try:
+            download_start = time.time()
+            audio_path = download_audio(url, video_id)
+            print(f"Download took {time.time() - download_start:.1f} seconds")
 
-    transcribe_start = time.time()
-    transcript = transcribe_audio(audio_path, video_id)
-    transcribe_time = time.time() - transcribe_start
-    print(f"Transcription took {transcribe_time:.1f} seconds")
+            transcribe_start = time.time()
+            transcript = transcribe_audio(audio_path, video_id)
+            print(f"Transcription took {time.time() - transcribe_start:.1f} seconds")
+
+        except Exception as e:
+            error_text = str(e).lower()
+            if "unable to download video data" in error_text or "403" in error_text:
+                print("Audio download blocked, falling back to YouTube's own captions...")
+                transcript = get_captions_transcript(url)
+                if transcript is None:
+                    raise
+                with open(cache_path, "w", encoding="utf-8") as f:
+                    json.dump(transcript, f, ensure_ascii=False, indent=2)
+            else:
+                raise
 
     transcript["metadata"] = metadata
-    transcript["download_time"] = download_time
-    transcript["transcribe_time"] = transcribe_time
     return transcript
 
 
