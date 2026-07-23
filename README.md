@@ -2,6 +2,8 @@
 
 An AI-powered application that transcribes YouTube videos and lets you ask questions about their content. Built entirely using free and open-source tools, it combines speech recognition, Retrieval-Augmented Generation (RAG), and large language models to provide accurate, grounded answers instead of hallucinations.
 
+** Live demo: [videosummaryassistant.streamlit.app](https://videosummaryassistant.streamlit.app/)**
+
 ---
 
 ##  Features
