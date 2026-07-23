@@ -158,10 +158,3 @@ Key highlights:
 * The application uses the free tier of the Cerebras API for summarization and question answering.
 * No paid APIs are required to run the project.
 
----
-
-This project is licensed under the MIT License.
-
----
-
-⭐ If you found this project useful, consider giving the repository a star!
